@@ -1,6 +1,47 @@
 import { useEffect, useState } from 'react'
+import CountryMap from './CountryMap.jsx'
+import CountryStats from './CountryStats.jsx'
+import { DashboardIcon } from './ExplorerHome.jsx'
+import { MortalityTrends, RegionalRankings, TrialCoverage } from './ApiDemoPages.jsx'
+
+const views = [
+  { id: 'rankings', title: 'Mortality rankings', Page: MortalityRankings },
+  { id: 'trends', title: 'Mortality trends', Page: MortalityTrends },
+  { id: 'regions', title: 'Regional rankings', Page: RegionalRankings },
+  { id: 'trials', title: 'Trial coverage', Page: TrialCoverage },
+]
 
 export default function App() {
+  const params = new URLSearchParams(window.location.search)
+  const view = views.find(({ id }) => id === params.get('view'))
+  const Page = view?.Page
+  const countryId = params.get('country')
+
+  const isHome = !Page && !countryId
+
+  return (
+    <>
+      <header className="app-header">
+        <div className="site-shell header-content">
+          <a className="site-brand" href="./" aria-label="Oncosaic: World Cancer Statistics Dashboard"><DashboardIcon />Oncosaic</a>
+          <nav aria-label="Main navigation">
+            {!isHome && <a href="./">Global map</a>}
+            {views.map(({ id, title }) => (
+              <a key={id} href={`?view=${id}`} aria-current={view?.id === id ? 'page' : undefined}>{title}</a>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className={isHome ? 'map-home' : 'site-shell subpage'}>
+        {Page ? <Page /> : countryId
+          ? <CountryStats countryId={countryId} params={params} />
+          : <CountryMap params={params} />}
+      </main>
+    </>
+  )
+}
+
+function MortalityRankings() {
   const [year, setYear] = useState(2023)
   const [result, setResult] = useState({ status: 'loading' })
 
@@ -33,9 +74,8 @@ export default function App() {
   }, [year])
 
   return (
-    <main>
-      <h1>Oncosaic</h1>
-      <h2>Top cancer types by reported deaths</h2>
+    <section className="country-map country-stats" aria-labelledby="rankings-heading">
+      <h2 id="rankings-heading">Top cancer types by reported deaths</h2>
 
       <label>
         Year{' '}
@@ -68,6 +108,6 @@ export default function App() {
           </table>
         )
       )}
-    </main>
+    </section>
   )
 }

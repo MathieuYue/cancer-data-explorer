@@ -88,6 +88,30 @@ def top_cancers_one_country(
         raise HTTPException(status_code=404, detail=f"No data for country '{iso3}' in {year}")
     return rows
 
+@router.get("/burden/country-rates")
+def cancer_country_rates(
+    year: int = Query(2023, ge=1990, le=2023),
+):
+    """Return mortality and incidence rates per 100,000 by country and cancer type."""
+    return query(
+        """
+        SELECT s.iso3_code, c.country_name, s.type_id, t.cancer_name,
+               s.measure, s.value AS rate
+        FROM CancerStatistic s
+        JOIN Country c ON c.iso3_code = s.iso3_code
+        JOIN CancerType t ON t.type_id = s.type_id
+        WHERE s.year = %(year)s
+          AND s.measure IN ('Deaths', 'Incidence')
+          AND s.metric = 'Rate'
+          AND s.sex = 'Both'
+          AND s.age_group = 'All ages'
+          AND s.value IS NOT NULL
+        ORDER BY t.cancer_name, s.iso3_code, s.measure
+        """,
+        {"year": year},
+    )
+
+
 @router.get("/burden/trends")
 def cancer_burden_trends(
     iso3: str = Query(..., min_length=3, max_length=3),

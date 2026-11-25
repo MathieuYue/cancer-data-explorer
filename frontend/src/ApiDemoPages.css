@@ -1,0 +1,49 @@
+.api-demo > p { margin-block: 8px 16px; }
+.api-demo h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
+
+.api-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-block: 20px;
+}
+
+.api-demo-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.api-demo-controls select {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.api-demo-endpoint {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.api-demo-table { overflow-x: auto; }
+
+.api-demo-table table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  text-align: left;
+}
+
+.api-demo-table th,
+.api-demo-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.api-demo-table th { background: #edf3f5; }
