@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .db import close_pool
 
-from .routers import cancer, server_health
+from .routers import cancer, indicators, server_health
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,6 +36,7 @@ async def db_error_handler(request: Request, exc: psycopg2.Error):
 
 app.include_router(server_health.router)
 app.include_router(cancer.router)
+app.include_router(indicators.router)
 
 
 

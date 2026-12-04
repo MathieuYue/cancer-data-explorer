@@ -449,3 +449,36 @@ None.
 | `status` | string | `ok` when the query succeeds. |
 | `database` | string | Connected database name. |
 | `version` | string | PostgreSQL version information. |
+
+## III. World Bank Indicators
+
+### List indicators
+
+`GET /indicators` returns the indicator catalog, ordered by name and code.
+Each item contains `wb_code`, `indicator_name`, `unit`, and `category`.
+The unit and category can be null.
+
+### Retrieve country-year observations
+
+`GET /indicators/values` joins stored observations to country and indicator
+metadata. Results are ordered by country code, indicator code, and year.
+
+| Query parameter | Type | Description |
+|---|---|---|
+| `iso3` | string | Optional three-letter country code, such as `USA`. |
+| `wb_code` | string | Optional World Bank indicator code, such as `SH.XPD.CHEX.GD.ZS`. |
+| `start_year` | integer | Optional inclusive first year. |
+| `end_year` | integer | Optional inclusive last year. |
+| `limit` | integer | Page size, from 1 to 1,000. Defaults to 100. |
+| `offset` | integer | Number of matching observations to skip. Defaults to 0. |
+
+Country and indicator codes are case-insensitive. A reversed year range returns
+HTTP 422. Each observation carries the four catalog fields plus `iso3_code`,
+`country_name`, `year`, and `value`. Stored null values are returned as null.
+Filters that match no observations return an empty array.
+
+Example request for U.S. health expenditure as a share of GDP:
+
+```http
+GET /indicators/values?iso3=USA&wb_code=SH.XPD.CHEX.GD.ZS&start_year=2019&end_year=2023
+```

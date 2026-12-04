@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import countryPaths from './assets/countries.json'
+import CountryMortalityTrend from './CountryMortalityTrend.jsx'
 import { formatRate, mapYear, useCountryRates, years } from './countryRates.js'
 import './CountryMap.css'
 
@@ -14,7 +15,7 @@ export default function CountryStats({ countryId, params }) {
     <section className="country-map country-stats" aria-labelledby="country-stats-heading">
       <a className="country-stats-link" href={`./?${returnParams}`}>Back to country map</a>
       {country ? (
-        <CountryRates country={country} initialYear={mapYear(params)} />
+        <CountryRates country={country} initialYear={mapYear(params)} initialType={params.get('type')} />
       ) : (
         <h2 id="country-stats-heading">Country or territory unavailable</h2>
       )}
@@ -22,7 +23,7 @@ export default function CountryStats({ countryId, params }) {
   )
 }
 
-function CountryRates({ country, initialYear }) {
+function CountryRates({ country, initialYear, initialType }) {
   const [year, setYear] = useState(initialYear)
   const result = useCountryRates(year)
   const rows = result?.rows?.filter((row) => row.iso3_code === country.iso3) ?? []
@@ -43,6 +44,8 @@ function CountryRates({ country, initialYear }) {
         <h2 id="country-stats-heading">{rows[0]?.country_name ?? country.name}</h2>
         <p>Cancer rates per 100,000 people · All ages and both sexes</p>
       </header>
+
+      <CountryMortalityTrend iso3={country.iso3} initialType={initialType} />
 
       <div className="map-filters">
         <label>

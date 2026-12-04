@@ -1,0 +1,52 @@
+.country-trend {
+  margin-top: 22px;
+  padding-block: 16px;
+  border-block: 1px solid var(--map-border);
+}
+
+.country-trend h3 { font-size: 1.22rem; }
+
+.country-trend p {
+  margin-top: 6px;
+  color: var(--map-muted);
+  font-size: .88rem;
+}
+
+.country-trend > label {
+  display: inline-grid;
+  max-width: 100%;
+  margin-top: 12px;
+}
+
+.mortality-trend-chart {
+  display: block;
+  width: min(100%, 860px);
+  margin-top: 12px;
+}
+
+.mortality-trend-chart line { stroke: var(--map-border); }
+
+.mortality-trend-chart text {
+  fill: var(--map-muted);
+  font-size: 15px;
+}
+
+.mortality-trend-chart path {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.mortality-trend-chart circle { fill: var(--teal); }
+
+.country-trend details { width: min(100%, 460px); }
+
+.country-trend summary {
+  width: fit-content;
+  color: var(--teal);
+  cursor: pointer;
+  font-size: .88rem;
+}
