@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import CountryMap from './CountryMap.jsx'
 import CountryStats from './CountryStats.jsx'
 import { DashboardIcon } from './ExplorerHome.jsx'
-import { MortalityTrends, RegionalRankings, TrialCoverage } from './ApiDemoPages.jsx'
+import { ClinicalTrials, MortalityAnalysis, MortalityTrends, RegionalRankings, WorldBankIndicators } from './ApiDemoPages.jsx'
 import { years } from './countryRates.js'
 
 const views = [
-  { id: 'rankings', title: 'Mortality rankings', Page: MortalityRankings },
-  { id: 'trends', title: 'Mortality trends', Page: MortalityTrends },
-  { id: 'regions', title: 'Regional rankings', Page: RegionalRankings },
-  { id: 'trials', title: 'Trial coverage', Page: TrialCoverage },
+  { id: 'rankings', title: 'Mortality Rankings', Page: MortalityRankings },
+  { id: 'trends', title: 'Mortality Trends', Page: MortalityTrends },
+  { id: 'analysis', title: 'Mortality Analysis', Page: MortalityAnalysis },
+  { id: 'regions', title: 'Regional Rankings', Page: RegionalRankings },
+  { id: 'indicators', title: 'World Bank Indicators', Page: WorldBankIndicators },
+  { id: 'trials', title: 'Clinical Trials', Page: ClinicalTrials },
 ]
 
 export default function App() {
@@ -26,7 +28,7 @@ export default function App() {
         <div className="site-shell header-content">
           <a className="site-brand" href="./" aria-label="Oncosaic: World Cancer Statistics Dashboard"><DashboardIcon />Oncosaic</a>
           <nav aria-label="Main navigation">
-            {!isHome && <a href="./">Global map</a>}
+            <a href="./" aria-current={isHome ? 'page' : undefined}>Global Map</a>
             {views.map(({ id, title }) => (
               <a key={id} href={`?view=${id}`} aria-current={view?.id === id ? 'page' : undefined}>{title}</a>
             ))}
@@ -34,7 +36,7 @@ export default function App() {
         </div>
       </header>
       <main className={isHome ? 'map-home' : 'site-shell subpage'}>
-        {Page ? <Page /> : countryId
+        {Page ? <Page tab={params.get('tab')} /> : countryId
           ? <CountryStats countryId={countryId} params={params} />
           : <CountryMap params={params} />}
       </main>

@@ -73,7 +73,7 @@ a:focus-visible, select:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: clamp(18px, 3vw, 42px);
+  column-gap: clamp(12px, 1.7vw, 24px);
 }
 
 .app-header nav a {

@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/cancer': 'http://localhost:8000',
+      '/indicators': 'http://localhost:8000',
     },
   },
 })

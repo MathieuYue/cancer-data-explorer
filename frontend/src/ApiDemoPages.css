@@ -1,6 +1,28 @@
 .api-demo > p { margin-block: 8px 16px; }
 .api-demo h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
 
+.api-demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.api-demo-tabs a {
+  padding: 8px 0;
+  border-bottom: 3px solid transparent;
+  color: inherit;
+  font-size: .91rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.api-demo-tabs a:hover,
+.api-demo-tabs a[aria-current='page'] { color: var(--teal); }
+
+.api-demo-tabs a[aria-current='page'] { border-bottom-color: var(--teal); }
+
 .api-demo-controls {
   display: flex;
   flex-wrap: wrap;
@@ -13,6 +35,7 @@
   gap: 4px;
   min-width: 0;
   font-weight: 600;
+  max-width: 100%;
 }
 
 .api-demo-controls select {
