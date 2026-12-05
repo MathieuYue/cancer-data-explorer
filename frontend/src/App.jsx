@@ -3,6 +3,7 @@ import CountryMap from './CountryMap.jsx'
 import CountryStats from './CountryStats.jsx'
 import { DashboardIcon } from './ExplorerHome.jsx'
 import { MortalityTrends, RegionalRankings, TrialCoverage } from './ApiDemoPages.jsx'
+import { years } from './countryRates.js'
 
 const views = [
   { id: 'rankings', title: 'Mortality rankings', Page: MortalityRankings },
@@ -42,7 +43,7 @@ export default function App() {
 }
 
 function MortalityRankings() {
-  const [year, setYear] = useState(2023)
+  const [year, setYear] = useState(years[0])
   const [result, setResult] = useState({ status: 'loading' })
 
   useEffect(() => {
@@ -74,17 +75,17 @@ function MortalityRankings() {
   }, [year])
 
   return (
-    <section className="country-map country-stats" aria-labelledby="rankings-heading">
+    <section className="country-map country-stats mortality-rankings" aria-labelledby="rankings-heading">
       <h2 id="rankings-heading">Top cancer types by reported deaths</h2>
 
-      <label>
-        Year{' '}
-        <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
-          <option value={2023}>2023</option>
-          <option value={2010}>2010</option>
-          <option value={2000}>2000</option>
-        </select>
-      </label>
+      <div className="map-filters">
+        <label>
+          Year
+          <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
+            {years.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+      </div>
 
       {result.status === 'loading' && <p>Loading rankings…</p>}
       {result.status === 'error' && <p role="alert">{result.message}</p>}
@@ -95,13 +96,13 @@ function MortalityRankings() {
         ) : (
           <table>
             <thead>
-              <tr><th>Cancer type</th><th>Deaths</th></tr>
+              <tr><th scope="col">Cancer type</th><th scope="col">Deaths</th></tr>
             </thead>
             <tbody>
               {result.rows.map((row) => (
                 <tr key={row.type_id ?? row.cancer_name}>
-                  <td>{row.cancer_name}</td>
-                  <td>{Number(row.global_deaths).toLocaleString()}</td>
+                  <th scope="row">{row.cancer_name}</th>
+                  <td>{row.global_deaths == null ? 'No data' : Number(row.global_deaths).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

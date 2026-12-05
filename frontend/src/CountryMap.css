@@ -170,6 +170,15 @@
   text-align: right;
 }
 
+.mortality-rankings th:first-child {
+  text-align: left;
+}
+
+.mortality-rankings select {
+  min-height: 32px;
+  padding-block: 4px;
+}
+
 .country-stats-note {
   color: var(--map-muted);
   font-size: 0.86rem;

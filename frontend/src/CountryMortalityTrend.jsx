@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { formatRate, years } from './countryRates.js'
+import { combinedMortalityRates, firstYear, formatRate, years } from './countryRates.js'
 import { useApiRows } from './useApiRows.js'
 import './CountryMortalityTrend.css'
 
@@ -7,17 +6,18 @@ const width = 720
 const height = 260
 const plot = { left: 58, right: width - 24, top: 14, bottom: height - 34 }
 
-export default function CountryMortalityTrend({ iso3, initialType }) {
-  const [selectedType, setSelectedType] = useState(initialType)
+export default function CountryMortalityTrend({ iso3, type, onTypeChange }) {
   const latestYear = years[0]
-  const query = new URLSearchParams({ iso3, start_year: 1990, end_year: latestYear })
+  const query = new URLSearchParams({ iso3, start_year: firstYear, end_year: latestYear })
   const result = useApiRows(iso3 ? `/cancer/burden/trend-metrics?${query}` : null)
   const rows = result?.rows ?? []
   const types = new Map(rows.map((row) => [String(row.type_id), row.cancer_name]))
-  const type = types.has(selectedType) ? selectedType : (types.keys().next().value ?? '')
-  const series = rows
-    .filter((row) => String(row.type_id) === type)
-    .sort((a, b) => a.year - b.year)
+  const isAll = type === 'all'
+  const cancerName = isAll ? 'All available cancer types' : types.get(type)
+  const series = (isAll
+    ? combinedMortalityRates(rows)
+    : rows.filter((row) => String(row.type_id) === type)
+  ).sort((a, b) => a.year - b.year)
 
   return (
     <section className="country-trend" aria-labelledby="country-trend-heading">
@@ -27,19 +27,24 @@ export default function CountryMortalityTrend({ iso3, initialType }) {
       {result?.error && <p role="alert">Could not load mortality trend. {result.error}</p>}
       {(!iso3 || result?.rows?.length === 0) && <p>No mortality trend data are available.</p>}
 
+      {types.size > 0 && (
+        <label>
+          Cancer type
+          <select value={type} onChange={(event) => onTypeChange(event.target.value)}>
+            <option value="all">All</option>
+            {[...types].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+      )}
+      {isAll && types.size > 0 && <p>Combined rate for all available cancer types. Only years with complete data for those types are shown.</p>}
+      {types.size > 0 && series.length === 0 && <p>No mortality trend data are available for this selection.</p>}
       {series.length > 0 && (
         <>
-          <label>
-            Cancer type
-            <select value={type} onChange={(event) => setSelectedType(event.target.value)}>
-              {[...types].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
-          <TrendChart rows={series} cancerName={types.get(type)} />
+          <TrendChart rows={series} cancerName={cancerName} />
           <details>
             <summary>View annual values</summary>
             <table>
-              <caption>{types.get(type)} mortality rates</caption>
+              <caption>{cancerName} mortality rates</caption>
               <thead><tr><th scope="col">Year</th><th scope="col">Deaths per 100,000</th></tr></thead>
               <tbody>
                 {series.map(({ year, death_rate: deathRate }) => (

@@ -16,7 +16,7 @@
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `year` | Query | integer | No | `2023` | Filters `CancerStatistic.year`. |
+| `year` | Query | integer | No | `2023` | Filters `CancerStatistic.year`. Must be 2001 or later. |
 | `limit` | Query | integer | No | `10` | Between 1 and 50; limits the number of returned cancer types. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -32,7 +32,7 @@
 |---|---|---|
 | `cancer_name` | string | Cancer type name. |
 | `global_deaths` | number or null | Total reported deaths across available countries. |
-| `global_rank` | integer | Dense rank by total deaths, highest first. |
+| `global_rank` | integer | Dense rank by total deaths, highest first, with missing totals last. |
 
 ### 2. Top Cancer Types by Country
 
@@ -46,7 +46,7 @@
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `year` | Query | integer | No | `2023` | Filters the mortality year. |
+| `year` | Query | integer | No | `2023` | Filters the mortality year. Must be 2001 or later. |
 | `top_n` | Query | integer | No | `5` | Between 1 and 20; limits cancer types returned per country. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -78,7 +78,7 @@
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
 | `iso3` | Path | string | Yes | — | Converted to uppercase and filters the country. |
-| `year` | Query | integer | No | `2023` | Filters the mortality year. |
+| `year` | Query | integer | No | `2023` | Filters the mortality year. Must be 2001 or later. |
 | `top_n` | Query | integer | No | `5` | Between 1 and 20; limits returned cancer types. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -111,8 +111,8 @@
 |---|---|---|---|---|---|
 | `iso3` | Query | string | Yes | — | Exactly 3 characters; converted to uppercase and filters the country. |
 | `type_id` | Query | integer | Yes | — | Filters the cancer type. |
-| `start_year` | Query | integer | No | `1990` | Between 1990 and 2023; inclusive lower year bound. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; inclusive upper year bound. |
+| `start_year` | Query | integer | No | `2001` | Between 2001 and 2023; inclusive lower year bound. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; inclusive upper year bound. |
 | `sex` | Query | string | No | `Both` | Exact match on the stored sex label. |
 | `age_group` | Query | string | No | `All ages` | Exact match on the stored age-group label. |
 | `measure` | Query | string | No | `Deaths` | Exact match on the stored measure label. |
@@ -146,17 +146,21 @@
 
 ### 4. Regional Cancer Mortality Rankings
 
-**Description of the functionality of the route:** For each region, returns countries in the top five dense ranks by combined cancer mortality rate in 2023.
+**Description of the functionality of the route:** For each region, returns countries in the top five dense ranks by combined cancer mortality rate for the selected year.
 
 **Request path:** `GET /cancer/burden/regional-mortality-rank`
 
 **Request parameters, types, and descriptions:**
 
-None.
+| Parameter | Location | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| `year` | Query | integer | No | `2023` | Between 2001 and 2023; the mortality year to rank. |
 
 **Query parameters (parameters used in the SQL query):**
 
-None.
+| Parameter | SQL use |
+|---|---|
+| `year` | Filters mortality records by `CancerStatistic.year`. |
 
 **Response parameters, types, and descriptions:**
 
@@ -177,8 +181,8 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `start_year` | Query | integer | No | `2000` | Between 1990 and 2023; baseline year. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; comparison year. |
+| `start_year` | Query | integer | No | `2001` | Between 2001 and 2023; baseline year. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; comparison year. |
 | `top_n` | Query | integer | No | `3` | Between 1 and 20; limits cancer types per country. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -211,8 +215,8 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `start_year` | Query | integer | No | `2000` | Between 1990 and 2023; baseline year. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; comparison year. |
+| `start_year` | Query | integer | No | `2001` | Between 2001 and 2023; baseline year. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; comparison year. |
 | `top_n` | Query | integer | No | `3` | Between 1 and 20; limits cancer types per country. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -247,8 +251,8 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `start_year` | Query | integer | No | `2000` | Between 1 and 9998; includes trials starting January 1 of this year or later. |
-| `end_year` | Query | integer | No | `2023` | Between 1 and 9998; includes trials starting before January 1 of the following year. |
+| `start_year` | Query | integer | No | `2001` | Between 2001 and 9998; includes trials starting January 1 of this year or later. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 9998; includes trials starting before January 1 of the following year. |
 | `min_shared_trials` | Query | integer | No | `2` | At least 1; minimum shared trials for each country-pair/cancer combination. |
 | `top_ranks` | Query | integer | No | `3` | Between 1 and 20; maximum dense rank returned per cancer type. |
 | `type_id` | Query | integer | No | Omitted | Filters one cancer type; omission includes all mapped types, still grouped separately by type. |
@@ -286,8 +290,8 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `start_year` | Query | integer | No | `2001` | Between 1990 and 2023; first year returned. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; last year returned. |
+| `start_year` | Query | integer | No | `2001` | Between 2001 and 2023; first year returned. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; last year returned. |
 | `iso3` | Query | string | No | Omitted | Exactly 3 characters when supplied; converted to uppercase; omission includes all available countries. |
 | `type_id` | Query | integer | No | Omitted | Filters one cancer type; omission includes all available types. |
 
@@ -297,7 +301,7 @@ None.
 |---|---|
 | `start_year` | First year returned. |
 | `end_year` | Last observation year included. |
-| `lookback_year` | Derived as start_year minus 4 to calculate moving averages. |
+| `lookback_year` | Derived as the later of 2001 and start_year minus 4 to calculate moving averages within the supported years. |
 | `iso3` | Uppercase country filter; omitted means all available countries. |
 | `type_id` | Cancer type filter; omitted means all available types. |
 
@@ -316,7 +320,7 @@ None.
 
 ### 9. Clinical Trials Relative to Cancer Mortality
 
-**Description of the functionality of the route:** Calculates distinct trials started per 1,000 deaths for a selected cancer type and period in each country, then ranks countries by this ratio.
+**Description of the functionality of the route:** Ranks countries by distinct trials started per 1,000 deaths during the selected period. The route uses one cancer type if specified or combines the cancer types with mortality data during the period.
 
 **Request path:** `GET /cancer/trials/coverage`
 
@@ -324,18 +328,18 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `type_id` | Query | integer | Yes | — | Filters both mortality records and trial mappings to the specified cancer type. |
-| `start_year` | Query | integer | No | `2019` | Between 1990 and 2023; first mortality year and trial-start year. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; last mortality year and trial-start year. |
+| `type_id` | Query | integer | No | Omitted | Limits the results to one cancer type. Omit it to include all types with mortality data in the period. |
+| `start_year` | Query | integer | No | `2019` | Between 2001 and 2023; first mortality year and trial-start year. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; last mortality year and trial-start year. |
 
 **Query parameters (parameters used in the SQL query):**
 
 | Parameter | SQL use |
 |---|---|
-| `type_id` | Filters both deaths and trial mappings to the selected cancer type. |
+| `type_id` | Filters mortality records when provided. Trial mappings are restricted to the cancer types in the filtered mortality records. |
 | `start_year` | Inclusive first mortality year. |
 | `end_year` | Inclusive last mortality year. |
-| `year_count` | Derived as end_year minus start_year plus 1; requires mortality data for every year. |
+| `year_count` | Derived as end_year minus start_year plus 1; requires each country to have mortality data for every included type in every year. |
 | `start_date` | Derived as January 1 of start_year; inclusive trial-start lower bound. |
 | `end_date` | Derived as January 1 following end_year; exclusive trial-start upper bound. |
 
@@ -345,7 +349,7 @@ None.
 |---|---|---|
 | `iso3_code` | string | Country ISO3 code. |
 | `country_name` | string | Country name. |
-| `total_deaths` | number | Deaths for the selected cancer type summed across the period. |
+| `total_deaths` | number | Deaths summed across the included cancer types and years. |
 | `trial_count` | integer | Distinct matching trials started in the period with a site in the country. |
 | `trials_per_1000_deaths` | number | Trial starts per 1,000 deaths. |
 | `coverage_rank` | integer | Dense rank, highest trials-per-death ratio first. |
@@ -360,8 +364,8 @@ None.
 
 | Parameter | Location | Type | Required | Default | Description |
 |---|---|---|---|---|---|
-| `start_year` | Query | integer | No | `2019` | Between 1990 and 2023; first GDP year and trial-start year. |
-| `end_year` | Query | integer | No | `2023` | Between 1990 and 2023; last GDP year and trial-start year. |
+| `start_year` | Query | integer | No | `2019` | Between 2001 and 2023; first GDP year and trial-start year. |
+| `end_year` | Query | integer | No | `2023` | Between 2001 and 2023; last GDP year and trial-start year. |
 | `type_id` | Query | integer | No | Omitted | Filters trial mappings to one cancer type; omission counts trials with any `TrialCancer` mapping once per country. |
 
 **Query parameters (parameters used in the SQL query):**
@@ -385,6 +389,37 @@ None.
 | `trial_count` | integer | Distinct matching trials started in the period with a site in the country. |
 | `trials_per_billion_gdp` | number | Trial starts per billion international dollars of cumulative GDP. |
 | `activity_rank` | integer | Dense rank, highest trials-to-GDP ratio first. |
+
+### 11. Annual Country Cancer Rates
+
+**Description of the functionality of the route:** Returns annual mortality and incidence rates by country and cancer type for all ages and both sexes. Mortality rows also include the stored death count and share of all deaths when available.
+
+**Request path:** `GET /cancer/burden/country-rates`
+
+**Request parameters, types, and descriptions:**
+
+| Parameter | Location | Type | Required | Default | Description |
+|---|---|---|---|---|---|
+| `year` | Query | integer | No | `2023` | Observation year, between 2001 and 2023. |
+
+**Query parameters (parameters used in the SQL query):**
+
+| Parameter | SQL use |
+|---|---|
+| `year` | Filters the rates to the requested year. The death count and share are matched to the same country, cancer type, year, and demographic group. |
+
+**Response parameters, types, and descriptions:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `iso3_code` | string | Country ISO3 code. |
+| `country_name` | string | Country name. |
+| `type_id` | integer | Cancer type ID. |
+| `cancer_name` | string | Cancer type name. |
+| `measure` | string | `Deaths` or `Incidence`. |
+| `rate` | number | Stored `Rate` per 100,000 people. |
+| `death_count` | number or null | Stored `Deaths` value for metric `Number`. Null when unavailable or for incidence rows. |
+| `death_share` | number or null | Stored `Deaths` value for metric `Percent`, returned as a fraction. Null when unavailable or for incidence rows. |
 
 ## II. Auxiliary API Routes
 
@@ -467,8 +502,8 @@ metadata. Results are ordered by country code, indicator code, and year.
 |---|---|---|
 | `iso3` | string | Optional three-letter country code, such as `USA`. |
 | `wb_code` | string | Optional World Bank indicator code, such as `SH.XPD.CHEX.GD.ZS`. |
-| `start_year` | integer | Optional inclusive first year. |
-| `end_year` | integer | Optional inclusive last year. |
+| `start_year` | integer | Inclusive first year, from 2001 to 9999. Defaults to 2001. |
+| `end_year` | integer | Optional inclusive last year, from 2001 to 9999. |
 | `limit` | integer | Page size, from 1 to 1,000. Defaults to 100. |
 | `offset` | integer | Number of matching observations to skip. Defaults to 0. |
 

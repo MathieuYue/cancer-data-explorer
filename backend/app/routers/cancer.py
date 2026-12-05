@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from datetime import date
 
+from ..config import FIRST_DATA_YEAR
 from ..db import query
 
 router = APIRouter(prefix="/cancer", tags=["cancer"])
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/cancer", tags=["cancer"])
 """query 1"""
 @router.get("/cancer-types/top-global")
 def top_cancer_types_global(
-    year: int = Query(2023, description="Year to rank by"),
+    year: int = Query(2023, ge=FIRST_DATA_YEAR, description="Year to rank by"),
     limit: int = Query(10, ge=1, le=50, description="Number of cancer types to return"),
 ):
     """Top cancer types worldwide ranked by total deaths in a given year."""
@@ -20,7 +21,7 @@ def top_cancer_types_global(
         SELECT
             t.cancer_name,
             SUM(s.value) AS global_deaths,
-            DENSE_RANK() OVER (ORDER BY SUM(s.value) DESC) AS global_rank
+            DENSE_RANK() OVER (ORDER BY SUM(s.value) DESC NULLS LAST) AS global_rank
         FROM CancerStatistic s
         JOIN CancerType t ON s.type_id = t.type_id
         WHERE s.measure = 'Deaths'
@@ -69,7 +70,7 @@ TOP_BY_COUNTRY_SQL = """
 
 @router.get("/countries/top-cancers")
 def top_cancers_all_countries(
-    year: int = Query(2023, description="Year to rank by"),
+    year: int = Query(2023, ge=FIRST_DATA_YEAR, description="Year to rank by"),
     top_n: int = Query(5, ge=1, le=20, description="Cancer types per country"),
 ):
     """Top N cancer types by death rate for every country in a given year."""
@@ -79,7 +80,7 @@ def top_cancers_all_countries(
 @router.get("/countries/{iso3}/top-cancers")
 def top_cancers_one_country(
     iso3: str,
-    year: int = Query(2023, description="Year to rank by"),
+    year: int = Query(2023, ge=FIRST_DATA_YEAR, description="Year to rank by"),
     top_n: int = Query(5, ge=1, le=20, description="Number of cancer types"),
 ):
     """Top N cancer types by death rate for one country in given year"""
@@ -90,16 +91,25 @@ def top_cancers_one_country(
 
 @router.get("/burden/country-rates")
 def cancer_country_rates(
-    year: int = Query(2023, ge=1990, le=2023),
+    year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
 ):
-    """Return mortality and incidence rates per 100,000 by country and cancer type."""
+    """Return cancer rates, with the stored Number and Percent for mortality rows."""
     return query(
         """
         SELECT s.iso3_code, c.country_name, s.type_id, t.cancer_name,
-               s.measure, s.value AS rate
+               s.measure, s.value AS rate,
+               n.value AS death_count, p.value AS death_share
         FROM CancerStatistic s
         JOIN Country c ON c.iso3_code = s.iso3_code
         JOIN CancerType t ON t.type_id = s.type_id
+        LEFT JOIN CancerStatistic n
+          ON (n.iso3_code, n.type_id, n.year, n.sex, n.age_group, n.measure)
+           = (s.iso3_code, s.type_id, s.year, s.sex, s.age_group, s.measure)
+         AND s.measure = 'Deaths' AND n.metric = 'Number'
+        LEFT JOIN CancerStatistic p
+          ON (p.iso3_code, p.type_id, p.year, p.sex, p.age_group, p.measure)
+           = (s.iso3_code, s.type_id, s.year, s.sex, s.age_group, s.measure)
+         AND s.measure = 'Deaths' AND p.metric = 'Percent'
         WHERE s.year = %(year)s
           AND s.measure IN ('Deaths', 'Incidence')
           AND s.metric = 'Rate'
@@ -116,8 +126,8 @@ def cancer_country_rates(
 def cancer_burden_trends(
     iso3: str = Query(..., min_length=3, max_length=3),
     type_id: int = Query(..., description="Cancer type ID"),
-    start_year: int = Query(1990, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    start_year: int = Query(FIRST_DATA_YEAR, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
     sex: str = Query("Both"),
     age_group: str = Query("All ages"),
     measure: str = Query("Deaths"),
@@ -168,7 +178,7 @@ def cancer_burden_trends(
     )
 
 @router.get("/burden/regional-mortality-rank")
-def regional_mortality_rank():
+def regional_mortality_rank(year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023)):
     sql = """
         WITH country_rates AS (
         SELECT
@@ -182,7 +192,7 @@ def regional_mortality_rank():
             AND s.metric = 'Rate'
             AND s.sex = 'Both'
             AND s.age_group = 'All ages'
-            AND s.year = 2023
+            AND s.year = %(year)s
             AND s.value IS NOT NULL
         GROUP BY
             s.iso3_code,
@@ -207,12 +217,12 @@ def regional_mortality_rank():
         ORDER BY region, region_rank;
     """
 
-    return query(sql)
+    return query(sql, {"year": year})
 
 @router.get("/burden/spending-change")
 def cancer_burden_spending_change(
-    start_year: int = Query(2000, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    start_year: int = Query(FIRST_DATA_YEAR, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
     top_n: int = Query(3, ge=1, le=20),
 ):
     """Rank rising cancer death rates in countries with rising health spending share."""
@@ -298,8 +308,8 @@ def cancer_burden_spending_change(
 
 @router.get("/burden/sex-ratio-change")
 def cancer_burden_sex_ratio_change(
-    start_year: int = Query(2000, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    start_year: int = Query(FIRST_DATA_YEAR, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
     top_n: int = Query(3, ge=1, le=20),
 ):
     """Rank changes in male-to-female cancer death-rate ratios by country."""
@@ -382,8 +392,8 @@ def cancer_burden_sex_ratio_change(
 
 @router.get("/trials/collaborations")
 def trial_collaborations(
-    start_year: int = Query(2000, ge=1, le=9998),
-    end_year: int = Query(2023, ge=1, le=9998),
+    start_year: int = Query(FIRST_DATA_YEAR, ge=FIRST_DATA_YEAR, le=9998),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=9998),
     min_shared_trials: int = Query(2, ge=1),
     top_ranks: int = Query(3, ge=1, le=20),
     type_id: int | None = Query(None),
@@ -465,8 +475,8 @@ def trial_collaborations(
 
 @router.get("/burden/trend-metrics")
 def cancer_burden_trend_metrics(
-    start_year: int = Query(2001, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    start_year: int = Query(FIRST_DATA_YEAR, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
     iso3: str | None = Query(None, min_length=3, max_length=3),
     type_id: int | None = Query(None),
 ):
@@ -527,7 +537,7 @@ def cancer_burden_trend_metrics(
         {
             "start_year": start_year,
             "end_year": end_year,
-            "lookback_year": start_year - 4,
+            "lookback_year": max(FIRST_DATA_YEAR, start_year - 4),
             "iso3": iso3.upper() if iso3 is not None else None,
             "type_id": type_id,
         },
@@ -535,9 +545,9 @@ def cancer_burden_trend_metrics(
 
 @router.get("/trials/coverage")
 def trial_coverage(
-    type_id: int = Query(..., description="Cancer type ID"),
-    start_year: int = Query(2019, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    type_id: int | None = Query(None, description="Optional cancer type ID"),
+    start_year: int = Query(2019, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
 ):
     """Rank countries by cancer trials started per 1,000 reported deaths."""
     if start_year > end_year:
@@ -547,21 +557,25 @@ def trial_coverage(
         )
 
     sql = """
-        WITH deaths AS (
-            SELECT
-                s.iso3_code,
-                SUM(s.value) AS total_deaths
+        WITH mortality AS (
+            SELECT s.iso3_code, s.year, s.type_id, s.value
             FROM CancerStatistic AS s
-            WHERE s.type_id = %(type_id)s
+            WHERE (%(type_id)s::int IS NULL OR s.type_id = %(type_id)s)
               AND s.measure = 'Deaths'
               AND s.metric = 'Number'
               AND s.sex = 'Both'
               AND s.age_group = 'All ages'
               AND s.year BETWEEN %(start_year)s AND %(end_year)s
               AND s.value IS NOT NULL
-            GROUP BY s.iso3_code
-            HAVING COUNT(DISTINCT s.year) = %(year_count)s
-               AND SUM(s.value) > 0
+        ),
+        deaths AS (
+            SELECT iso3_code, SUM(value) AS total_deaths
+            FROM mortality
+            GROUP BY iso3_code
+            HAVING COUNT(DISTINCT (year, type_id)) = %(year_count)s * (
+                SELECT COUNT(DISTINCT type_id) FROM mortality
+            )
+               AND SUM(value) > 0
         ),
         trials AS (
             SELECT
@@ -570,7 +584,7 @@ def trial_coverage(
             FROM ClinicalTrial AS tr
             JOIN TrialSite AS s ON s.nct_id = tr.nct_id
             JOIN TrialCancer AS tc ON tc.nct_id = tr.nct_id
-            WHERE tc.type_id = %(type_id)s
+            WHERE tc.type_id IN (SELECT type_id FROM mortality)
               AND tr.start_date >= %(start_date)s
               AND tr.start_date < %(end_date)s
             GROUP BY s.iso3_code
@@ -614,8 +628,8 @@ def trial_coverage(
 
 @router.get("/trials/activity-by-gdp")
 def trial_activity_by_gdp(
-    start_year: int = Query(2019, ge=1990, le=2023),
-    end_year: int = Query(2023, ge=1990, le=2023),
+    start_year: int = Query(2019, ge=FIRST_DATA_YEAR, le=2023),
+    end_year: int = Query(2023, ge=FIRST_DATA_YEAR, le=2023),
     type_id: int | None = Query(None, description="Optional cancer type ID"),
 ):
     """Rank countries by cancer trial starts relative to cumulative PPP GDP."""

@@ -18,10 +18,14 @@ export default function CountryMap({ params }) {
   const current = useCountryRates(year)
   const rows = current?.rows ?? []
   const types = new Map(rows.map((row) => [String(row.type_id), row.cancer_name]))
-  const activeType = types.has(typeId) ? typeId : (types.keys().next().value ?? '')
-  const rates = new Map(rows
-    .filter((row) => String(row.type_id) === activeType && row.measure === measure)
-    .map((row) => [row.iso3_code, row]))
+  const activeType = types.has(typeId) ? typeId : null
+  const cancerLabel = activeType === null ? 'All cancer types' : types.get(activeType)
+  const rates = new Map()
+  for (const row of rows) {
+    if (row.measure !== measure || (activeType !== null && String(row.type_id) !== activeType)) continue
+    const previousRate = rates.get(row.iso3_code)?.rate ?? 0
+    rates.set(row.iso3_code, { ...row, rate: previousRate + Number(row.rate) })
+  }
   const mappedRates = countries
     .filter(({ iso3 }) => rates.has(iso3))
     .map(({ iso3 }) => Number(rates.get(iso3).rate))
@@ -32,7 +36,8 @@ export default function CountryMap({ params }) {
   const unit = measure === 'Deaths' ? 'deaths' : 'new cases'
 
   function countryUrl(id) {
-    const query = new URLSearchParams({ country: id, year, measure, type: activeType || typeId })
+    const query = new URLSearchParams({ country: id, year, measure })
+    if (types.has(typeId)) query.set('mapType', typeId)
     return `?${query}`
   }
 
@@ -62,7 +67,7 @@ export default function CountryMap({ params }) {
       <section className="country-map dashboard-map" id="global-map" aria-label="Global cancer map">
         <div className="map-viewport">
           <div className="map-plot">
-            <svg viewBox="0 0 960 500" role="img" aria-label={`World map of ${measures[measure].toLowerCase()} in ${year}. Click a country or use the country menu to open its stats page.`}>
+            <svg viewBox="0 0 960 500" role="img" aria-label={`World map of ${measures[measure].toLowerCase()} for ${cancerLabel} in ${year}. Click a country or use the country menu to open its stats page.`}>
               {countries.map(({ id, iso3, name, path }) => (
                 <a
                   key={id}
@@ -83,7 +88,7 @@ export default function CountryMap({ params }) {
             {hoveredCountry && <p className="map-preview" aria-hidden="true">{countrySummary(hoveredCountry)}</p>}
           </div>
           <div className="map-legend" aria-label={`Legend for ${unit} per 100,000 people`}>
-            <span className="map-legend-context">{types.get(activeType) ?? 'Cancer rates'} · {year}</span>
+            <span className="map-legend-context">{cancerLabel} · {year}</span>
             <strong>{measure === 'Deaths' ? 'Deaths' : 'New cases'} per 100,000</strong>
             {mappedRates.length > 0 && colors.map((color, index) => (
               <span key={color}>

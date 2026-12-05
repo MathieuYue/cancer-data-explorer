@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+FIRST_DATA_YEAR = 2001
+
 
 class Settings:
     DB_HOST = os.getenv("DB_HOST")
