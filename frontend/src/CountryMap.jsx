@@ -6,8 +6,9 @@ import './CountryMap.css'
 const colors = ['#c9f0e8', '#83d9c8', '#36b6a5', '#087f80', '#00585e']
 const placeholderColors = ['#d9deed', '#e3d9ed', '#eadbe4', '#d7e2ec']
 const measures = { Deaths: 'Mortality rate', Incidence: 'Incidence rate' }
-// Natural Earth 5.1.2 Admin 0 Countries (1:50m), projected to the SVG view box.
+// Natural Earth 5.1.2 Admin 0 Countries and Map Units, projected to the SVG view box.
 const countries = [...countryPaths].sort((a, b) => a.name.localeCompare(b.name))
+const mapCountries = [...countries].sort((a, b) => Number(Boolean(a.marker)) - Number(Boolean(b.marker)))
 
 export default function CountryMap({ params }) {
   const year = mapYear(params)
@@ -67,8 +68,8 @@ export default function CountryMap({ params }) {
       <section className="country-map dashboard-map" id="global-map" aria-label="Global cancer map">
         <div className="map-viewport">
           <div className="map-plot">
-            <svg viewBox="0 0 960 500" role="img" aria-label={`World map of ${measures[measure].toLowerCase()} for ${cancerLabel} in ${year}. Click a country or use the country menu to open its stats page.`}>
-              {countries.map(({ id, iso3, name, path }) => (
+            <svg viewBox="0 0 960 540" role="img" aria-label={`World map of ${measures[measure].toLowerCase()} for ${cancerLabel} in ${year}. Click a country or use the country menu to open its stats page.`}>
+              {mapCountries.map(({ id, iso3, name, path, marker }) => (
                 <a
                   key={id}
                   href={countryUrl(id)}
@@ -81,9 +82,10 @@ export default function CountryMap({ params }) {
                   onDragStart={(event) => event.preventDefault()}
                 >
                   <path d={path} fill={countryColor(id, iso3)} className="map-country" />
+                  {marker && <path d={marker} fill={countryColor(id, iso3)} className="map-country" />}
                 </a>
               ))}
-              {highlightedCountry && <path d={highlightedCountry.path} className="map-country-outline" />}
+              {highlightedCountry && <path d={highlightedCountry.marker ?? highlightedCountry.path} className="map-country-outline" />}
             </svg>
             {hoveredCountry && <p className="map-preview" aria-hidden="true">{countrySummary(hoveredCountry)}</p>}
           </div>
