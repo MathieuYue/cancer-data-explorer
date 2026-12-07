@@ -125,49 +125,45 @@ def cancer_burden_spending_change(
         )
 
     sql = """
-        WITH base AS (
+        WITH spend AS (
+            SELECT
+                iso3_code,
+                MAX(value) FILTER (WHERE year = %(start_year)s) AS start_share,
+                MAX(value) FILTER (WHERE year = %(end_year)s) AS end_share
+            FROM CountryIndicator
+            WHERE wb_code = 'SH.XPD.CHEX.GD.ZS'
+              AND year IN (%(start_year)s, %(end_year)s)
+              AND value IS NOT NULL
+            GROUP BY iso3_code
+            HAVING MAX(value) FILTER (WHERE year = %(end_year)s)
+                 > MAX(value) FILTER (WHERE year = %(start_year)s)
+        ),
+        rates AS (
             SELECT
                 s.iso3_code,
                 s.type_id,
-                s.year,
-                s.value AS death_rate,
-                i.value AS health_share
+                sp.end_share - sp.start_share AS spending_change_points,
+                MAX(s.value) FILTER (WHERE s.year = %(start_year)s) AS start_rate,
+                MAX(s.value) FILTER (WHERE s.year = %(end_year)s) AS end_rate
             FROM CancerStatistic AS s
-            JOIN CountryIndicator AS i
-                ON s.iso3_code = i.iso3_code
-               AND s.year = i.year
+            JOIN spend AS sp ON sp.iso3_code = s.iso3_code
             WHERE s.measure = 'Deaths'
               AND s.metric = 'Rate'
               AND s.sex = 'Both'
               AND s.age_group = '50-69 years'
               AND s.year IN (%(start_year)s, %(end_year)s)
-              AND i.wb_code = 'SH.XPD.CHEX.GD.ZS'
               AND s.value IS NOT NULL
-              AND i.value IS NOT NULL
-        ),
-        two_years AS (
-            SELECT
-                iso3_code,
-                type_id,
-                MAX(death_rate) FILTER (WHERE year = %(start_year)s) AS start_rate,
-                MAX(death_rate) FILTER (WHERE year = %(end_year)s) AS end_rate,
-                MAX(health_share) FILTER (WHERE year = %(start_year)s) AS start_share,
-                MAX(health_share) FILTER (WHERE year = %(end_year)s) AS end_share
-            FROM base
-            GROUP BY iso3_code, type_id
-            HAVING COUNT(DISTINCT year) = 2
+            GROUP BY s.iso3_code, s.type_id, sp.start_share, sp.end_share
         ),
         changes AS (
             SELECT
                 iso3_code,
                 type_id,
-                100.0 * (end_rate - start_rate) / NULLIF(start_rate, 0)
-                    AS death_change_pct,
-                end_share - start_share AS spending_change_points
-            FROM two_years
-            WHERE end_share > start_share
+                spending_change_points,
+                100.0 * (end_rate - start_rate) / start_rate AS death_change_pct
+            FROM rates
+            WHERE start_rate > 0
               AND end_rate > start_rate
-              AND start_rate > 0
         ),
         ranked AS (
             SELECT
@@ -211,34 +207,30 @@ def cancer_burden_sex_ratio_change(
         )
 
     sql = """
-        WITH sex_rates AS (
+        WITH eligible_types AS (
+            SELECT type_id, cancer_name
+            FROM CancerType
+            WHERE cancer_name NOT ILIKE ALL (%(excluded_patterns)s::text[])
+        ),
+        ratios AS (
             SELECT
                 s.iso3_code,
                 s.type_id,
-                s.year,
-                MAX(s.value) FILTER (WHERE s.sex = 'Male') AS male_rate,
-                MAX(s.value) FILTER (WHERE s.sex = 'Female') AS female_rate
+                MAX(s.value) FILTER (WHERE s.year = %(start_year)s AND s.sex = 'Male')
+                  / MAX(s.value) FILTER (WHERE s.year = %(start_year)s AND s.sex = 'Female')
+                    AS start_ratio,
+                MAX(s.value) FILTER (WHERE s.year = %(end_year)s AND s.sex = 'Male')
+                  / MAX(s.value) FILTER (WHERE s.year = %(end_year)s AND s.sex = 'Female')
+                    AS end_ratio
             FROM CancerStatistic AS s
+            JOIN eligible_types AS et ON et.type_id = s.type_id
             WHERE s.measure = 'Deaths'
               AND s.metric = 'Rate'
               AND s.age_group = '50-69 years'
               AND s.sex IN ('Male', 'Female')
               AND s.year IN (%(start_year)s, %(end_year)s)
               AND s.value > 0
-            GROUP BY s.iso3_code, s.type_id, s.year
-            HAVING COUNT(DISTINCT s.sex) = 2
-        ),
-        ratios AS (
-            SELECT
-                iso3_code,
-                type_id,
-                MAX(male_rate / female_rate)
-                    FILTER (WHERE year = %(start_year)s) AS start_ratio,
-                MAX(male_rate / female_rate)
-                    FILTER (WHERE year = %(end_year)s) AS end_ratio
-            FROM sex_rates
-            GROUP BY iso3_code, type_id
-            HAVING COUNT(DISTINCT year) = 2
+            GROUP BY s.iso3_code, s.type_id
         ),
         ranked AS (
             SELECT
@@ -253,8 +245,9 @@ def cancer_burden_sex_ratio_change(
                     ORDER BY ABS(r.end_ratio - r.start_ratio) DESC, r.type_id
                 ) AS country_rank
             FROM ratios AS r
-            JOIN CancerType AS t ON t.type_id = r.type_id
-            WHERE t.cancer_name NOT ILIKE ALL (%(excluded_patterns)s::text[])
+            JOIN eligible_types AS t ON t.type_id = r.type_id
+            WHERE r.start_ratio IS NOT NULL
+              AND r.end_ratio IS NOT NULL
         )
         SELECT
             r.iso3_code,
@@ -294,34 +287,19 @@ def trial_collaborations(
         )
 
     sql = """
-        WITH sites AS (
-            SELECT DISTINCT s.nct_id, s.iso3_code
-            FROM TrialSite AS s
-            JOIN ClinicalTrial AS tr ON tr.nct_id = s.nct_id
-            WHERE tr.start_date >= %(start_date)s
-              AND tr.start_date < %(end_date)s
-        ),
-        pairs AS (
+       WITH collaboration AS (
             SELECT
-                a.iso3_code AS country1_iso3,
-                b.iso3_code AS country2_iso3,
-                a.nct_id
-            FROM sites AS a
-            JOIN sites AS b
-                ON a.nct_id = b.nct_id
-               AND a.iso3_code < b.iso3_code
-        ),
-        collaboration AS (
-            SELECT
-                p.country1_iso3,
-                p.country2_iso3,
+                p.country1 AS country1_iso3,
+                p.country2 AS country2_iso3,
                 tc.type_id,
-                COUNT(DISTINCT p.nct_id) AS shared_trials
-            FROM pairs AS p
+                COUNT(*) AS shared_trials
+            FROM mv_trial_pair AS p
             JOIN TrialCancer AS tc ON tc.nct_id = p.nct_id
-            WHERE (%(type_id)s::int IS NULL OR tc.type_id = %(type_id)s)
-            GROUP BY p.country1_iso3, p.country2_iso3, tc.type_id
-            HAVING COUNT(DISTINCT p.nct_id) >= 2
+            WHERE p.start_date >= %(start_date)s
+              AND p.start_date < %(end_date)s
+              AND (%(type_id)s::int IS NULL OR tc.type_id = %(type_id)s)
+            GROUP BY p.country1, p.country2, tc.type_id
+            HAVING COUNT(*) >= 2
         ),
         ranked AS (
             SELECT
@@ -454,22 +432,23 @@ def trial_coverage(
             SELECT iso3_code, SUM(value) AS total_deaths
             FROM mortality
             GROUP BY iso3_code
-            HAVING COUNT(DISTINCT type_id) = (
+            HAVING COUNT(*) = (
                 SELECT COUNT(DISTINCT type_id) FROM mortality
             )
                AND SUM(value) > 0
         ),
         trials AS (
-            SELECT
-                s.iso3_code,
-                COUNT(DISTINCT tr.nct_id) AS trial_count
-            FROM ClinicalTrial AS tr
-            JOIN TrialSite AS s ON s.nct_id = tr.nct_id
-            JOIN TrialCancer AS tc ON tc.nct_id = tr.nct_id
-            WHERE tc.type_id IN (SELECT type_id FROM mortality)
-              AND tr.start_date >= %(start_date)s
-              AND tr.start_date < %(end_date)s
-            GROUP BY s.iso3_code
+            SELECT mc.iso3_code, COUNT(*) AS trial_count
+            FROM mv_trial_country AS mc
+            WHERE mc.start_date >= %(start_date)s
+              AND mc.start_date < %(end_date)s
+              AND EXISTS (
+                  SELECT 1
+                  FROM TrialCancer AS tc
+                  WHERE tc.nct_id = mc.nct_id
+                    AND tc.type_id IN (SELECT type_id FROM mortality)
+              )
+            GROUP BY mc.iso3_code
         ),
         coverage AS (
             SELECT
@@ -528,23 +507,20 @@ def trial_activity_by_gdp(
               AND p.value > 0
         ),
         trials AS (
-            SELECT
-                s.iso3_code,
-                COUNT(DISTINCT tr.nct_id) AS trial_count
-            FROM ClinicalTrial AS tr
-            JOIN TrialSite AS s ON s.nct_id = tr.nct_id
-            WHERE tr.start_date >= %(start_date)s
-              AND tr.start_date < %(end_date)s
-              AND EXISTS (
-                  SELECT 1
-                  FROM TrialCancer AS tc
-                  WHERE tc.nct_id = tr.nct_id
-                    AND (
-                        %(type_id)s::int IS NULL
-                        OR tc.type_id = %(type_id)s
-                    )
+            SELECT mc.iso3_code, COUNT(*) AS trial_count
+            FROM mv_trial_country AS mc
+            WHERE mc.start_date >= %(start_date)s
+              AND mc.start_date < %(end_date)s
+              AND (
+                  %(type_id)s::int IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM TrialCancer AS tc
+                      WHERE tc.nct_id = mc.nct_id
+                        AND tc.type_id = %(type_id)s
+                  )
               )
-            GROUP BY s.iso3_code
+            GROUP BY mc.iso3_code
         ),
         activity AS (
             SELECT

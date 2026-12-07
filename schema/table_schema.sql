@@ -90,4 +90,43 @@ CREATE TABLE IF NOT EXISTS TrialCancer (
 );
 
 
+-- create index and view
+CREATE INDEX IF NOT EXISTS idx_cs_series
+    ON CancerStatistic (measure, metric, sex, age_group, iso3_code, type_id, year)
+    INCLUDE (value);
+
+
+CREATE INDEX IF NOT EXISTS idx_ci_code_year
+    ON CountryIndicator (wb_code, year, iso3_code) INCLUDE (value);
+
+
+CREATE INDEX IF NOT EXISTS idx_trial_start
+    ON ClinicalTrial (start_date, nct_id);
+
+
+CREATE INDEX IF NOT EXISTS idx_site_nct_country
+    ON TrialSite (nct_id, iso3_code);
+
+
+CREATE INDEX IF NOT EXISTS idx_site_country_nct
+    ON TrialSite (iso3_code, nct_id);
+
+
+CREATE INDEX IF NOT EXISTS idx_tc_type_nct
+    ON TrialCancer (type_id, nct_id);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS mv_trial_country AS
+SELECT DISTINCT s.nct_id, s.iso3_code, tr.start_date
+FROM TrialSite s
+JOIN ClinicalTrial tr ON tr.nct_id = s.nct_id
+WHERE EXISTS (SELECT 1 FROM TrialCancer tc WHERE tc.nct_id = s.nct_id);
+CREATE INDEX IF NOT EXISTS idx_mvtc_start ON mv_trial_country (start_date, iso3_code, nct_id);
+
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS mv_trial_pair AS
+SELECT a.nct_id, a.start_date, a.iso3_code AS country1, b.iso3_code AS country2
+FROM mv_trial_country a
+JOIN mv_trial_country b ON a.nct_id = b.nct_id AND a.iso3_code < b.iso3_code;
+CREATE INDEX IF NOT EXISTS idx_mvtp_start ON mv_trial_pair (start_date, nct_id, country1, country2);
+
 
