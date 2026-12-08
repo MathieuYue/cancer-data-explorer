@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { combinedMortalityRates, firstYear, formatRate, useCountryRates, years } from './countryRates.js'
+import { loadCorrelation, pairedObservations, pearson } from './correlation.js'
 import { useApiRows } from './useApiRows.js'
 import countryPaths from './assets/countries.json'
 import './ApiDemoPages.css'
@@ -259,6 +260,202 @@ export function WorldBankIndicators() {
   )
 }
 
+export function CorrelationAnalysis() {
+  const catalog = useApiRows('/indicators')
+  const [mode, setMode] = useState('countries')
+  const [year, setYear] = useState(latestYear)
+  const acrossCountries = mode === 'countries'
+  const rates = useCountryRates(acrossCountries ? year : latestYear)
+  const indicators = new Map((catalog?.rows ?? []).map(({ wb_code, indicator_name }) => [wb_code, indicator_name]))
+  const [selectedCountry, setCountry] = useState('USA')
+  const [selectedType, setType] = useState('all')
+  const [measure, setMeasure] = useState('Deaths')
+  const [codes, setCodes] = useState(['', '', ''])
+  const [startYear, setStartYear] = useState(firstYear)
+  const [endYear, setEndYear] = useState(latestYear)
+  const [request, setRequest] = useState(null)
+  const [result, setResult] = useState(null)
+
+  const outcomeRows = (rates?.rows ?? []).filter((row) => row.measure === measure)
+  const countries = new Map(outcomeRows.map((row) => [row.iso3_code, row.country_name]))
+  const country = countries.has(selectedCountry) ? selectedCountry : firstOption(countries)
+  const types = new Map(outcomeRows.filter((row) => acrossCountries || row.iso3_code === country)
+    .map((row) => [String(row.type_id), row.cancer_name]))
+  const type = types.size && selectedType === 'all' ? 'all' : types.has(selectedType) ? selectedType : firstOption(types)
+  const primary = codes[0] || (indicators.has('SH.XPD.CHEX.GD.ZS') ? 'SH.XPD.CHEX.GD.ZS' : firstOption(indicators))
+  const selectedCodes = [primary, codes[1], codes[2]]
+  const outcomeLabel = measure === 'Deaths' ? 'Mortality rate' : 'Incidence rate'
+  const filterError = rates?.error || catalog?.error
+
+  useEffect(() => {
+    if (!request) return
+    const controller = new AbortController()
+    loadCorrelation(request, controller)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ request, ...data })
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ request, error: error.message })
+        controller.abort()
+      })
+    return () => controller.abort()
+  }, [request])
+
+  function submit(event) {
+    event.preventDefault()
+    setRequest({
+      mode, country, type, measure, startYear, endYear, year, outcomeLabel,
+      countryRates: acrossCountries ? outcomeRows.filter((row) => type === 'all' || String(row.type_id) === type) : undefined,
+      countryName: countries.get(country),
+      cancerName: type === 'all' ? 'All cancer types' : types.get(type),
+      indicators: selectedCodes.filter(Boolean).map((code) => [code, indicators.get(code)]),
+    })
+  }
+
+  return (
+    <DemoPage title="Correlation Analysis" description="Compare cancer rates with World Bank indicators across countries or across years.">
+      <form onSubmit={submit}>
+        <div className="api-demo-controls">
+          <DemoSelect label="Compare" choices={new Map([
+            ['countries', 'Across countries · one year'], ['years', 'Across years · one country'],
+          ])} value={mode} onChange={(value) => {
+            setMode(value)
+            setRequest(null)
+          }} />
+          <DemoSelect label="Outcome" choices={new Map([['Deaths', 'Mortality rate'], ['Incidence', 'Incidence rate']])}
+            value={measure} onChange={setMeasure} />
+          {!acrossCountries && <DemoSelect label="Country" choices={countries} value={country} onChange={setCountry} />}
+          <DemoSelect label="Cancer type" choices={types} value={type} onChange={setType} includeAll allLabel="All cancer types" />
+          {acrossCountries ? <YearSelect year={year} onChange={setYear} />
+            : <YearRange startYear={startYear} endYear={endYear} setStartYear={setStartYear} setEndYear={setEndYear} />}
+        </div>
+        <div className="api-demo-controls">
+          {selectedCodes.map((code, index) => {
+            const choices = new Map([...indicators].filter(([id]) => id === code || !selectedCodes.includes(id)))
+            if (index > 0) choices.set('', 'None')
+            return <DemoSelect key={index} label={index ? `Additional indicator ${index}` : 'Indicator'}
+              choices={choices} value={code}
+              onChange={(value) => setCodes(selectedCodes.map((id, position) => position === index ? value : id))} />
+          })}
+        </div>
+        <button className="correlation-submit" type="submit" disabled={!type || !primary}>Analyze correlation</button>
+      </form>
+      {filterError && <p role="alert">Could not load analysis filters. {filterError}</p>}
+      {!filterError && (!rates || !catalog) && <p role="status">Loading analysis filters…</p>}
+      {!filterError && rates && catalog && (!type || !primary) && <p role="status">No filters are available for this outcome.</p>}
+      {request && result?.request !== request && <p role="status">Matching observations…</p>}
+      {result?.request === request && (result?.error
+        ? <p role="alert">Could not run analysis. {result.error}</p>
+        : result && <CorrelationResults result={result} />)}
+    </DemoPage>
+  )
+}
+
+function CorrelationResults({ result }) {
+  const { request, outcome, series, names } = result
+  const acrossCountries = request.mode === 'countries'
+  const observation = acrossCountries ? 'country' : 'year'
+  const observations = acrossCountries ? 'countries' : 'years'
+  const [activeCode, setActiveCode] = useState(series[0].code)
+  const active = series.find(({ code }) => code === activeCode)
+  const points = pairedObservations(active.values, outcome)
+    .map((point) => ({ ...point, label: names?.get(point.id) ?? String(point.id) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+  const matrix = [{ code: 'outcome', label: request.outcomeLabel, values: outcome }, ...series]
+  const indicatorLabel = active.unit ? `${active.label} (${active.unit})` : active.label
+  const outcomeAxis = `${request.outcomeLabel} per 100,000 people`
+  const coefficient = pearson(points)
+
+  return (
+    <section className="correlation-results" aria-labelledby="correlation-results-heading">
+      <h2 id="correlation-results-heading">{acrossCountries ? `Across countries · ${request.cancerName}` : `${request.countryName} · ${request.cancerName}`}</h2>
+      <p>{acrossCountries ? request.year : `${request.startYear}–${request.endYear}`} · All ages and both sexes</p>
+      {request.type === 'all' && <p>{!acrossCountries && request.measure === 'Deaths'
+        ? 'Rates sum the available cancer types. Only years with data for every included type are shown.'
+        : `Rates sum the cancer types available for each ${observation}.`}</p>}
+      <div className="api-demo-controls">
+        <DemoSelect label="Plot indicator" choices={new Map(series.map(({ code, label }) => [code, label]))}
+          value={activeCode} onChange={setActiveCode} />
+      </div>
+      <p><strong>Pearson r {coefficient?.toFixed(3) ?? 'unavailable'}</strong> · {points.length} matched {points.length === 1 ? observation : observations}</p>
+      {coefficient === null && <p>Calculating r requires at least three matched {observations} and variation in both variables.</p>}
+      {points.length > 0 && (
+        <>
+          <CorrelationPlot points={points} xLabel={indicatorLabel} yLabel={outcomeAxis} observation={observation} />
+          <details className="api-demo-table">
+            <summary>View matched values</summary>
+            <table>
+              <thead><tr><th scope="col">{acrossCountries ? 'Country' : 'Year'}</th><th scope="col">{indicatorLabel}</th><th scope="col">{outcomeAxis}</th></tr></thead>
+              <tbody>{points.map(({ id, label, x, y }) => (
+                <tr key={id}><th scope="row">{label}</th><td>{rate(x)}</td><td>{rate(y)}</td></tr>
+              ))}</tbody>
+            </table>
+          </details>
+        </>
+      )}
+      <h3>Correlation matrix</h3>
+      <p>Each cell uses the {observations} with data for both variables. {acrossCountries
+        ? 'Rates are for all ages and can reflect differences in population age structure.'
+        : 'Correlations can reflect shared trends over time.'}</p>
+      <div className="api-demo-table">
+        <table aria-label="Pearson correlation matrix">
+          <thead><tr><th scope="col">Variable</th>{matrix.map(({ code, label }) => <th key={code} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{matrix.map((y) => (
+            <tr key={y.code}>
+              <th scope="row">{y.label}</th>
+              {matrix.map((x) => {
+                const matched = pairedObservations(x.values, y.values)
+                const r = pearson(matched)
+                const background = r === null ? undefined : r < 0
+                  ? `rgb(241 149 97 / ${Math.abs(r) * .6})`
+                  : `rgb(43 168 159 / ${r * .6})`
+                return <td key={x.code} style={{ backgroundColor: background }}>
+                  {r?.toFixed(3) ?? 'Unavailable'} <small>({matched.length} {matched.length === 1 ? observation : observations})</small>
+                </td>
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function CorrelationPlot({ points, xLabel, yLabel, observation }) {
+  function domain(key) {
+    const values = points.map((point) => point[key])
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const padding = (max - min) * .06 || Math.abs(min) * .06 || 1
+    return [min - padding, max + padding]
+  }
+
+  const [minX, maxX] = domain('x')
+  const [minY, maxY] = domain('y')
+  const x = (value) => 82 + (value - minX) / (maxX - minX) * 528
+  const y = (value) => 252 - (value - minY) / (maxY - minY) * 230
+  return (
+    <figure className="correlation-figure">
+      <figcaption><strong>{yLabel}</strong> by {xLabel}</figcaption>
+      <svg viewBox="0 0 640 286" role="img" aria-label={`Scatterplot of ${yLabel} by ${xLabel}, one point per matched ${observation}`}>
+        {Array.from({ length: 5 }, (_, index) => {
+          const xValue = minX + index * (maxX - minX) / 4
+          const yValue = minY + index * (maxY - minY) / 4
+          return <g key={index}>
+            <line x1="82" x2="610" y1={y(yValue)} y2={y(yValue)} />
+            <line x1={x(xValue)} x2={x(xValue)} y1="22" y2="252" />
+            <text x="73" y={y(yValue)} textAnchor="end" dominantBaseline="middle">{rate(yValue)}</text>
+            <text x={x(xValue)} y="273" textAnchor="middle">{rate(xValue)}</text>
+          </g>
+        })}
+        {points.map((point) => <circle key={point.id} cx={x(point.x)} cy={y(point.y)} r="5">
+          <title>{point.label} · {xLabel} {rate(point.x)} · {yLabel} {rate(point.y)}</title>
+        </circle>)}
+      </svg>
+    </figure>
+  )
+}
+
 function AnalysisTabs({ view, label, tabs, active }) {
   return (
     <nav className="api-demo-tabs" aria-label={label}>
@@ -307,13 +504,13 @@ function firstOption(choices) {
   return sortedOptions(choices)[0]?.[0] ?? ''
 }
 
-function DemoSelect({ label, choices, value, onChange, includeAll = false }) {
+function DemoSelect({ label, choices, value, onChange, includeAll = false, allLabel = 'All' }) {
   return (
     <label>
       {label}
       <select value={value} onChange={(event) => onChange(event.target.value)} disabled={!choices.size}>
         {!choices.size && !includeAll && <option value="">No options available</option>}
-        {includeAll && <option value="all">All</option>}
+        {includeAll && <option value="all">{allLabel}</option>}
         {sortedOptions(choices).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>

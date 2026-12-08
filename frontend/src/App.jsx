@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import CountryMap from './CountryMap.jsx'
 import CountryStats from './CountryStats.jsx'
 import { DashboardIcon } from './ExplorerHome.jsx'
-import { ClinicalTrials, MortalityAnalysis, MortalityTrends, RegionalRankings, WorldBankIndicators } from './ApiDemoPages.jsx'
+import { ClinicalTrials, CorrelationAnalysis, MortalityAnalysis, MortalityTrends, RegionalRankings, WorldBankIndicators } from './ApiDemoPages.jsx'
 import { years } from './countryRates.js'
 
 const views = [
   { id: 'rankings', title: 'Mortality Rankings', Page: MortalityRankings },
   { id: 'trends', title: 'Mortality Trends', Page: MortalityTrends },
   { id: 'analysis', title: 'Mortality Analysis', Page: MortalityAnalysis },
+  { id: 'correlation', title: 'Correlation Analysis', Page: CorrelationAnalysis },
   { id: 'regions', title: 'Regional Rankings', Page: RegionalRankings },
   { id: 'indicators', title: 'World Bank Indicators', Page: WorldBankIndicators },
   { id: 'trials', title: 'Clinical Trials', Page: ClinicalTrials },

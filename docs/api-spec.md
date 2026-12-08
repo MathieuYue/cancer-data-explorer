@@ -348,6 +348,17 @@ None.
 | `value` | number or null | Stored indicator value. |
 | `unit` | string or null | Indicator unit. |
 
+### 12. World Bank Indicator Values by Year
+
+`GET /indicators/values-by-year` returns non-null indicator values across countries for one year.
+
+| Query parameter | Type | Description |
+|---|---|---|
+| `year` | integer | Required. A year from 2001 through 2023. |
+| `wb_code` | string | Required. Repeat this parameter for up to three indicator codes. Codes are matched case-insensitively. |
+
+The response is an array of rows ordered by indicator code and country code. Each row contains `iso3_code` (string), `wb_code` (string), `value` (number), and `unit` (string or null).
+
 ## II. Auxiliary API Routes
 
 ### 1. API Root

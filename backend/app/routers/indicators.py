@@ -1,5 +1,9 @@
 """World Bank indicators and country-year observations."""
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query
+
+from pydantic import StringConstraints
 
 from ..config import FIRST_DATA_YEAR
 from ..db import query
@@ -49,4 +53,27 @@ def indicator_values(
             "start_year": start_year,
             "end_year": end_year,
         },
+    )
+
+
+
+@router.get("/values-by-year")
+def indicator_values_by_year(
+    year: int = Query(..., ge=FIRST_DATA_YEAR, le=2023),
+    wb_code: list[Annotated[str, StringConstraints(min_length=1, max_length=50)]] = Query(
+        ..., min_length=1, max_length=3
+    ),
+):
+    """Return values across countries for up to three indicators in one year."""
+    return query(
+        """
+        SELECT ci.iso3_code, ci.wb_code, ci.value, i.unit
+        FROM CountryIndicator AS ci
+        JOIN Indicator AS i ON i.wb_code = ci.wb_code
+        WHERE ci.year = %(year)s
+          AND ci.wb_code = ANY(%(codes)s)
+          AND ci.value IS NOT NULL
+        ORDER BY ci.wb_code, ci.iso3_code
+        """,
+        {"year": year, "codes": [code.upper() for code in wb_code]},
     )

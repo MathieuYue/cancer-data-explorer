@@ -70,3 +70,44 @@
 }
 
 .api-demo-table th { background: #edf3f5; }
+
+.correlation-submit {
+  background: var(--teal);
+  color: white;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.correlation-submit:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.correlation-results {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.correlation-results h3 { margin-top: 12px; }
+.correlation-results .api-demo-controls { margin-block: 6px; }
+.correlation-results summary { cursor: pointer; }
+
+.correlation-figure {
+  width: min(100%, 700px);
+  margin: 8px 0;
+  padding: 12px;
+  color: var(--muted);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.correlation-figure svg { display: block; width: 100%; }
+.correlation-figure line { stroke: var(--line); }
+.correlation-figure text { fill: currentColor; font-size: 12px; }
+.correlation-figure circle { fill: var(--teal); stroke: white; stroke-width: 1; }
