@@ -12,6 +12,12 @@ Our project, Oncosaic, aims to address these problems by developing an interacti
 
 The project database is hosted on Amazon RDS using PostgreSQL.
 
+**Preprocessing**
+Run clean_all file in preprocess folder. 
+Clean all raw files into one CSV per table, matching schema.sql exactly
+Manully uplode every csv file to corresponding table. 
+
+
 **Connection Details**
 
 - **Host:** cancer-rds.csogzkly15on.us-east-1.rds.amazonaws.com
